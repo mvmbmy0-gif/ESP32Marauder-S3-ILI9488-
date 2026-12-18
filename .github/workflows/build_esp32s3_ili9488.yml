@@ -59,7 +59,7 @@ jobs:
 
       - name: Compile Marauder (esp32s3-ili9488)
         run: |
-          arduino-cli compile             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=min_spiffs,PSRAM=opi,FlashMode=qio             --build-property "compiler.cpp.extra_flags=-DMARAUDER_CYD_3_5_INCH -DMARAUDER_CUSTOM_S3_ILI9488"             --output-dir "$GITHUB_WORKSPACE/build_out"             "$GITHUB_WORKSPACE/esp32_marauder"
+          arduino-cli compile             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=min_spiffs,PSRAM=opi,FlashMode=qio             --build-property "compiler.cpp.extra_flags=-DMARAUDER_CYD_3_5_INCH -DMARAUDER_CUSTOM_S3_ILI9488 -DHAS_IDF_3 -DHAS_NIMBLE_2"             --output-dir "$GITHUB_WORKSPACE/build_out"             "$GITHUB_WORKSPACE/esp32_marauder"
 
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
