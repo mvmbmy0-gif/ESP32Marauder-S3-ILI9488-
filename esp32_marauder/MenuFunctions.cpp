@@ -5775,9 +5775,11 @@ void MenuFunctions::changeMenu(Menu* menu, bool simple_change) {
   marquee_rendered_offset = 0;
   marquee_max_offset = 0;
 
+  Serial.println("STEP: buildButtons");
   buildButtons(menu);
-
+  Serial.println("STEP: displayCurrentMenu");
   displayCurrentMenu();
+  Serial.println("STEP: displayCurrentMenu done");
 
   #ifdef HAS_SD
     if (leaving_sd_browser)
@@ -5859,10 +5861,14 @@ void MenuFunctions::displayCurrentMenu(int start_index)
   marquee_selected = 0xFFFF;
   marquee_rendered_offset = 0;
   marquee_max_offset = 0;
+  Serial.println("STEP: clearScreen");
   display_obj.clearScreen();
+  Serial.println("STEP: updateBanner");
   display_obj.updateBanner(current_menu->name);
   display_obj.tft.setTextColor(TFT_LIGHTGREY, TFT_DARKGREY);
+  Serial.println("STEP: drawStatusBar");
   this->drawStatusBar();
+  Serial.println("STEP: drawButtons");
 
   if (current_menu->list != NULL)
   {
