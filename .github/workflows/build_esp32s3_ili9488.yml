@@ -1,0 +1,69 @@
+name: Build ESP32-S3 ILI9488 Marauder
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
+          echo "$GITHUB_WORKSPACE/bin" >> $GITHUB_PATH
+
+      - name: Install ESP32 Core 3.3.4
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://github.com/espressif/arduino-esp32/releases/download/3.3.4/package_esp32_dev_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.4
+
+      - name: Patch platform.txt for Marauder
+        run: |
+          for i in $(find ~/.arduino15/packages/esp32/hardware/esp32/ -name "platform.txt"); do
+            sed -i 's/compiler.c.elf.extra_flags=/compiler.c.elf.extra_flags=-Wl,-zmuldefs /' "$i"
+          done
+          for f in $(find ~/.arduino15/packages/esp32/tools/esp32-arduino-libs/ -name "cpp_flags"); do
+            sed -i 's/-fexceptions/-fno-exceptions/g' "$f"
+          done
+
+      - name: Install Libraries
+        run: |
+          mkdir -p ~/Arduino/libraries
+          cd ~/Arduino/libraries
+          git clone --depth 1 --branch 1.6 https://github.com/marian-craciunescu/ESP32Ping.git
+          git clone --depth 1 --branch v3.4.8 https://github.com/ESP32Async/AsyncTCP.git
+          git clone --depth 1 --branch v2.0.6 https://github.com/stevemarple/MicroNMEA.git
+          git clone --depth 1 --branch v3.8.1 https://github.com/ESP32Async/ESPAsyncWebServer.git
+          git clone --depth 1 --branch V2.5.34 https://github.com/Bodmer/TFT_eSPI.git
+          git clone --depth 1 --branch v1.4 https://github.com/PaulStoffregen/XPT2046_Touchscreen.git
+          git clone --depth 1 --branch 3.0.0 https://github.com/lvgl/lv_arduino.git
+          git clone --depth 1 --branch 1.8.0 https://github.com/Bodmer/JPEGDecoder.git
+          git clone --depth 1 --branch 2.3.8 https://github.com/h2zero/NimBLE-Arduino.git
+          git clone --depth 1 --branch 1.12.0 https://github.com/adafruit/Adafruit_NeoPixel.git
+          git clone --depth 1 --branch v6.18.2 https://github.com/bblanchon/ArduinoJson.git
+          git clone --depth 1 --branch v1.3.3 https://github.com/ivanseidel/LinkedList.git
+          git clone --depth 1 --branch 8.1.0 https://github.com/plerup/espsoftwareserial.git
+          git clone --depth 1 --branch 1.15.0 https://github.com/adafruit/Adafruit_BusIO.git
+          git clone --depth 1 --branch 1.0.2 https://github.com/adafruit/Adafruit_MAX1704X.git
+          cp -r "$GITHUB_WORKSPACE/libraries/Adafruit_TCA8418" ~/Arduino/libraries/ 2>/dev/null || true
+
+      - name: Configure TFT_eSPI
+        run: |
+          cp "$GITHUB_WORKSPACE/User_Setup_s3_ili9488.h" ~/Arduino/libraries/TFT_eSPI/
+          printf '#include <User_Setup_s3_ili9488.h>\n' > ~/Arduino/libraries/TFT_eSPI/User_Setup_Select.h
+
+      - name: Compile Marauder (esp32s3-ili9488)
+        run: |
+          arduino-cli compile             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=min_spiffs,PSRAM=opi,FlashMode=qio             --build-property "compiler.cpp.extra_flags=-DMARAUDER_CYD_3_5_INCH -DMARAUDER_CUSTOM_S3_ILI9488"             --output-dir "$GITHUB_WORKSPACE/build_out"             "$GITHUB_WORKSPACE/esp32_marauder"
+
+      - name: Upload Firmware Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32_marauder_s3_ili9488
+          path: build_out/esp32_marauder.ino.bin
+          retention-days: 14
