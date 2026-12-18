@@ -54,8 +54,7 @@ jobs:
 
       - name: Configure TFT_eSPI
         run: |
-          cp "$GITHUB_WORKSPACE/User_Setup_s3_ili9488.h" ~/Arduino/libraries/TFT_eSPI/
-          printf '#include <User_Setup_s3_ili9488.h>\n' > ~/Arduino/libraries/TFT_eSPI/User_Setup_Select.h
+          cp "$GITHUB_WORKSPACE/User_Setup_s3_ili9488.h" ~/Arduino/libraries/TFT_eSPI/User_Setup.h
 
       - name: Compile Marauder (esp32s3-ili9488)
         run: |
