@@ -31,6 +31,38 @@ jobs:
             sed -i 's/-fexceptions/-fno-exceptions/g' "$f"
           done
 
+      - name: Apply Full-Screen Menu & 8-Point Touch Cal Patches
+        run: |
+          python3 - << 'PYEOF'
+          import re, pathlib
+
+          # 1. configs.h: increase BUTTON_SCREEN_LIMIT from 12 to 18 for MARAUDER_CYD_3_5_INCH (320x480)
+          cfg_path = pathlib.Path("esp32_marauder/configs.h")
+          cfg = cfg_path.read_text(encoding="utf-8")
+          pat_cfg = r'(#if defined\(MARAUDER_CYD_3_5_INCH\).*?#define BUTTON_SCREEN_LIMIT )12\b'
+          cfg_new, n = re.subn(pat_cfg, r'\g<1>18', cfg, count=1, flags=re.S)
+          assert n == 1, f"Failed to patch BUTTON_SCREEN_LIMIT in configs.h (matches={n})"
+          cfg_path.write_text(cfg_new, encoding="utf-8")
+          print("Patched configs.h: BUTTON_SCREEN_LIMIT = 18")
+
+          # 2. Display.cpp: swap inline HR2046 block with hr2046_cal8.h
+          disp_path = pathlib.Path("esp32_marauder/Display.cpp")
+          disp = disp_path.read_text(encoding="utf-8")
+          pat_hr = r'#ifdef HAS_HR2046_BITBANG\n.*?#endif\n\n\nextern void backlightOn\(\);'
+          repl_hr = '#ifdef HAS_HR2046_BITBANG\n#include "hr2046_cal8.h"\n#endif\n\nextern void backlightOn();'
+          disp_new, n2 = re.subn(pat_hr, repl_hr, disp, count=1, flags=re.S)
+          assert n2 == 1, f"Failed to patch HAS_HR2046_BITBANG block in Display.cpp (matches={n2})"
+
+          # 3. Display.cpp: wire Display::calibrateTouch() to run hr2046RunCal(tft)
+          old_cal = 'bool Display::calibrateTouch() {\n  #if defined(HAS_TOUCH) && defined(HAS_ILI9341) && !defined(HAS_CYD_TOUCH) && !defined(HAS_CAP_TOUCH)'
+          new_cal = 'bool Display::calibrateTouch() {\n  #if defined(HAS_HR2046_BITBANG)\n    hr2046RunCal(tft);\n    return true;\n  #elif defined(HAS_TOUCH) && defined(HAS_ILI9341) && !defined(HAS_CYD_TOUCH) && !defined(HAS_CAP_TOUCH)'
+          assert old_cal in disp_new, "Failed to find Display::calibrateTouch() anchor"
+          disp_new = disp_new.replace(old_cal, new_cal, 1)
+
+          disp_path.write_text(disp_new, encoding="utf-8")
+          print("Patched Display.cpp: 8-point HR2046 calibration wired")
+          PYEOF
+
       - name: Install Libraries
         run: |
           mkdir -p ~/Arduino/libraries
@@ -58,7 +90,11 @@ jobs:
 
       - name: Compile Marauder (esp32s3-ili9488)
         run: |
-          arduino-cli compile             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=min_spiffs,PSRAM=opi,FlashMode=qio             --build-property "compiler.cpp.extra_flags=-DMARAUDER_CYD_3_5_INCH -DMARAUDER_CUSTOM_S3_ILI9488 -DHAS_IDF_3 -DHAS_NIMBLE_2"             --output-dir "$GITHUB_WORKSPACE/build_out"             "$GITHUB_WORKSPACE/esp32_marauder"
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=min_spiffs,PSRAM=opi,FlashMode=qio \
+            --build-property "compiler.cpp.extra_flags=-DMARAUDER_CYD_3_5_INCH -DMARAUDER_CUSTOM_S3_ILI9488 -DHAS_IDF_3 -DHAS_NIMBLE_2" \
+            --output-dir "$GITHUB_WORKSPACE/build_out" \
+            "$GITHUB_WORKSPACE/esp32_marauder"
 
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
