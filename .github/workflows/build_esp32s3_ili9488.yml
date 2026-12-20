@@ -31,7 +31,7 @@ jobs:
             sed -i 's/-fexceptions/-fno-exceptions/g' "$f"
           done
 
-      - name: Apply Full-Screen Menu, Wide SELECT Zone & 8-Point Touch Cal Patches
+      - name: Apply Full-Screen Menu & 8-Point Touch Cal Patches
         run: |
           python3 - << 'PYEOF'
           import re, pathlib
@@ -61,36 +61,6 @@ jobs:
 
           disp_path.write_text(disp_new, encoding="utf-8")
           print("Patched Display.cpp: 8-point HR2046 calibration wired")
-
-          # 4. MenuFunctions.cpp: widen SELECT touch zone (UP 25%, SELECT 50%, DOWN 25%) for MARAUDER_CUSTOM_S3_ILI9488
-          mf_path = pathlib.Path("esp32_marauder/MenuFunctions.cpp")
-          mf = mf_path.read_text(encoding="utf-8")
-          old_zones = (
-              '  for (int i = BUTTON_ARRAY_LEN; i < BUTTON_ARRAY_LEN + 3; i++) {\n'
-              '    uint16_t x = TFT_WIDTH / 2;\n'
-              '    uint16_t y = TFT_HEIGHT / 3 * (i - BUTTON_ARRAY_LEN) + ((TFT_HEIGHT / 3) / 2);\n'
-              '    uint16_t w = TFT_WIDTH;\n'
-              '    uint16_t h = TFT_HEIGHT / 3 - 1;'
-          )
-          new_zones = (
-              '  for (int i = BUTTON_ARRAY_LEN; i < BUTTON_ARRAY_LEN + 3; i++) {\n'
-              '    uint16_t x = TFT_WIDTH / 2;\n'
-              '    uint16_t w = TFT_WIDTH;\n'
-              '    #ifdef MARAUDER_CUSTOM_S3_ILI9488\n'
-              '      uint8_t idx = i - BUTTON_ARRAY_LEN;\n'
-              '      uint16_t h = (idx == 1) ? (TFT_HEIGHT / 2) : (TFT_HEIGHT / 4);\n'
-              '      uint16_t y = (idx == 0) ? (TFT_HEIGHT / 8)\n'
-              '                 : (idx == 1) ? (TFT_HEIGHT / 2)\n'
-              '                 : (TFT_HEIGHT - TFT_HEIGHT / 8);\n'
-              '    #else\n'
-              '      uint16_t y = TFT_HEIGHT / 3 * (i - BUTTON_ARRAY_LEN) + ((TFT_HEIGHT / 3) / 2);\n'
-              '      uint16_t h = TFT_HEIGHT / 3 - 1;\n'
-              '    #endif'
-          )
-          assert old_zones in mf, "Failed to find 3-zone initButton block in MenuFunctions.cpp"
-          mf = mf.replace(old_zones, new_zones, 1)
-          mf_path.write_text(mf, encoding="utf-8")
-          print("Patched MenuFunctions.cpp: 3-zone layout UP=25%, SELECT=50%, DOWN=25%")
           PYEOF
 
       - name: Install Libraries
